@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>N Vezir Oyunu</title>
+<title>N-Queens Game</title>
 <style>
   :root {
     --bg: #f6f1e7; --fg: #2b2118; --muted: #6f6355; --card: #fffaf1; --line: #d8ccb8;
@@ -51,16 +51,16 @@
 </head>
 <body>
 <main>
-  <h1>♛ N Vezir Oyunu</h1>
-  <p class="sub">N×N tahtaya N vezir yerleştir. Hiçbir vezir başka birini tehdit etmesin.</p>
+  <h1>♛ N-Queens Game</h1>
+  <p class="sub">Place N queens on an N×N board so that no queen attacks another.</p>
 
   <section id="setup" class="card">
     <div class="row">
-      <label for="size">Tahta boyutu (N):</label>
+      <label for="size">Board size (N):</label>
       <select id="size"></select>
-      <button class="primary" id="start">Oyunu başlat</button>
+      <button class="primary" id="start">Start game</button>
     </div>
-    <p>Vezirler aynı satırda, aynı sütunda ya da aynı çaprazda olursa birbirini tehdit eder.</p>
+    <p>Two queens attack each other if they share a row, a column or a diagonal.</p>
   </section>
 
   <section id="game">
@@ -68,12 +68,12 @@
     <div class="boardWrap"><div id="board"></div><svg id="lines"></svg></div>
     <div id="msg"></div>
     <div class="actions row">
-      <button id="undo">Geri al</button>
-      <button id="clear">Temizle</button>
-      <button id="change">Boyutu değiştir</button>
+      <button id="undo">Undo</button>
+      <button id="clear">Clear</button>
+      <button id="change">Change size</button>
     </div>
-    <p class="help">Bir kareye tıklayınca vezir konur, vezire tekrar tıklayınca kaldırılır.
-      Çakışan vezirler kırmızı çizgiyle birleştirilir, tehdit edilen kareler kırmızıya boyanır.</p>
+    <p class="help">Click a square to place a queen; click a queen again to remove it.
+      Conflicting queens are joined by a red line, and attacked squares are tinted red.</p>
   </section>
 </main>
 
@@ -82,7 +82,7 @@ const $ = id => document.getElementById(id);
 const FILES = "abcdefghijklmnopqrstuvwxyz";
 for (let n = 4; n <= 12; n++) $("size").add(new Option(`${n} × ${n}`, n, n === 8, n === 8));
 
-let N = 8, queens = []; // [{r, c}] yerleştirme sırasına göre
+let N = 8, queens = []; // [{r, c}] in placement order
 
 const name = (r, c) => FILES[c] + (N - r);
 
@@ -92,9 +92,9 @@ function conflicts() {
     for (let j = i + 1; j < queens.length; j++) {
       const a = queens[i], b = queens[j];
       let why = null;
-      if (a.r === b.r) why = "aynı satırda";
-      else if (a.c === b.c) why = "aynı sütunda";
-      else if (Math.abs(a.r - b.r) === Math.abs(a.c - b.c)) why = "aynı çaprazda";
+      if (a.r === b.r) why = "are on the same row";
+      else if (a.c === b.c) why = "are on the same column";
+      else if (Math.abs(a.r - b.r) === Math.abs(a.c - b.c)) why = "are on the same diagonal";
       if (why) list.push({ a, b, why });
     }
   return list;
@@ -130,28 +130,28 @@ function render() {
     board.appendChild(cell);
   }
 
-  // Çakışma çizgileri
+  // Conflict lines
   const svg = $("lines");
   svg.setAttribute("viewBox", `0 0 ${N} ${N}`);
   svg.innerHTML = bad.map(({ a, b }) =>
     `<line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}"
       stroke="var(--bad)" stroke-width="${0.08}" stroke-linecap="round" opacity=".9"/>`).join("");
 
-  $("count").textContent = `Vezir: ${queens.length} / ${N}`;
+  $("count").textContent = `Queens: ${queens.length} / ${N}`;
   $("undo").disabled = $("clear").disabled = queens.length === 0;
 
   const msg = $("msg");
   msg.className = "";
   if (bad.length) {
     msg.className = "bad";
-    $("status").textContent = "❌ Çakışma var";
-    msg.innerHTML = `<strong>Başarısız: ${bad.length} çakışma var.</strong><ul>` +
-      bad.map(x => `<li><b>${name(x.a.r, x.a.c)}</b> ile <b>${name(x.b.r, x.b.c)}</b> ${x.why}.</li>`).join("") +
-      `</ul>Kırmızı vezirlerden birini kaldırıp başka yere koy.`;
+    $("status").textContent = "❌ Conflict";
+    msg.innerHTML = `<strong>Failed: ${bad.length} conflict${bad.length > 1 ? "s" : ""}.</strong><ul>` +
+      bad.map(x => `<li><b>${name(x.a.r, x.a.c)}</b> and <b>${name(x.b.r, x.b.c)}</b> ${x.why}.</li>`).join("") +
+      `</ul>Remove one of the red queens and place it somewhere else.`;
   } else if (queens.length === N) {
     msg.className = "win";
-    $("status").textContent = "🏆 Çözüldü";
-    msg.textContent = `Tebrikler! ${N} veziri hiçbiri birbirini tehdit etmeden yerleştirdin.`;
+    $("status").textContent = "🏆 Solved";
+    msg.textContent = `Congratulations! You placed ${N} queens with no queen attacking another.`;
   } else {
     $("status").textContent = "";
     const free = [];
@@ -159,10 +159,10 @@ function render() {
       if (!queens.some(q => attackedBy(q, r, c))) free.push(1);
     const left = N - queens.length;
     msg.textContent = queens.length === 0
-      ? "İlk veziri koymak için bir kareye tıkla."
+      ? "Click a square to place your first queen."
       : free.length < left
-        ? `Dikkat: ${left} vezir daha lazım ama güvenli sadece ${free.length} kare kaldı. Bu dizilim çözüme gitmiyor, bazı vezirleri yerinden oynat.`
-        : `Şimdilik sorun yok. ${left} vezir daha yerleştir. Boş (kırmızı olmayan) kareler güvenli.`;
+        ? `Careful: you need ${left} more queen${left > 1 ? "s" : ""} but only ${free.length} safe square${free.length === 1 ? " is" : "s are"} left. This layout cannot be completed; move some queens.`
+        : `So far so good. Place ${left} more queen${left > 1 ? "s" : ""}. Untinted squares are safe.`;
     if (queens.length && free.length < left) msg.className = "bad";
   }
 }

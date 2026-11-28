@@ -1,19 +1,21 @@
-# ♛ N Vezir Oyunu
+# ♛ N-Queens Game
 
-Tarayıcıda oynanan N vezir bulmacası. N×N tahtaya N vezir yerleştir; hiçbir vezir başka birini tehdit etmesin.
+A browser version of the N-Queens puzzle: place N queens on an N×N board so that no queen attacks another.
 
-## Nasıl oynanır?
+**Play:** https://burakgulmez.github.io/n-queen-oyunu/
 
-1. Tahta boyutunu seç (4×4 ile 12×12 arası, varsayılan 8×8) ve **Oyunu başlat**'a bas.
-2. Bir kareye tıklayınca vezir konur, vezire tekrar tıklayınca kaldırılır.
-3. İki vezir aynı satırda, sütunda ya da çaprazda olursa:
-   - ikisi de kırmızıya döner ve aralarına kırmızı bir çizgi çekilir,
-   - alttaki kutuda hangi vezirlerin neden çakıştığı yazar (ör. *a8 ile c6 aynı çaprazda*).
-4. Tehdit edilen kareler hafif kırmızıyla boyanır; kalan güvenli kareler yeterli değilse oyun seni uyarır.
-5. N vezirin hepsini çakışmasız yerleştirince bulmaca çözülür.
+## How to play
 
-**Geri al**, **Temizle** ve **Boyutu değiştir** düğmeleri de var.
+1. Pick a board size (4×4 to 12×12, default 8×8) and press **Start game**.
+2. Click a square to place a queen; click a queen again to remove it.
+3. When two queens share a row, column or diagonal:
+   - both turn red and a red line joins them,
+   - the message box explains which queens conflict and why (e.g. *a8 and c6 are on the same diagonal*).
+4. Attacked squares are tinted red, and the game warns you when there are not enough safe squares left.
+5. Place all N queens with no conflicts to solve the puzzle.
 
-## Çalıştırma
+**Undo**, **Clear** and **Change size** buttons are also available.
 
-Tek dosyadan oluşur, kurulum gerekmez: `index.html` dosyasını tarayıcıda aç.
+## Running locally
+
+It is a single file with no dependencies: open `index.html` in a browser.
