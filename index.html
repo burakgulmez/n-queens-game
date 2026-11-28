@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N Vezir Oyunu</title>
+<style>
+  :root {
+    --bg: #f6f1e7; --fg: #2b2118; --muted: #6f6355; --card: #fffaf1; --line: #d8ccb8;
+    --light: #f0d9b5; --dark: #b58863; --accent: #2f6f4f; --bad: #c62828; --bad-soft: rgba(198,40,40,.16);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1714; --fg: #efe6d8; --muted: #a8998a; --card: #25201b; --line: #3d342c;
+      --light: #c9b18f; --dark: #8a6646; --accent: #6cc59a; --bad: #ff5a5a; --bad-soft: rgba(255,90,90,.2); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin: 0 0 4px; font-size: 1.8rem; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  label { font-weight: 600; }
+  select, button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: transparent; }
+  button:disabled { opacity: .45; cursor: default; }
+  #setup p { margin: 12px 0 0; color: var(--muted); font-size: .95rem; }
+  #game { display: none; }
+  .stats { display: flex; justify-content: space-between; margin: 0 0 10px; font-weight: 600; }
+  .boardWrap { position: relative; width: 100%; aspect-ratio: 1; border: 3px solid var(--fg); border-radius: 4px;
+    overflow: hidden; touch-action: manipulation; }
+  #board { display: grid; width: 100%; height: 100%; }
+  .cell { position: relative; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; user-select: none; line-height: 1; }
+  .cell.l { background: var(--light); } .cell.d { background: var(--dark); }
+  .cell.attacked::after { content: ""; position: absolute; inset: 0; background: var(--bad-soft); }
+  .q { position: relative; z-index: 2; color: #111; }
+  .q.bad { color: var(--bad); animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+  svg#lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+  #msg { margin-top: 14px; padding: 12px 14px; border-radius: 10px; min-height: 48px; border: 1px solid var(--line);
+    background: var(--card); }
+  #msg.bad { border-color: var(--bad); }
+  #msg.win { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  #msg ul { margin: 6px 0 0; padding-left: 20px; }
+  .actions { margin-top: 14px; }
+  .help { color: var(--muted); font-size: .9rem; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>♛ N Vezir Oyunu</h1>
+  <p class="sub">N×N tahtaya N vezir yerleştir. Hiçbir vezir başka birini tehdit etmesin.</p>
+
+  <section id="setup" class="card">
+    <div class="row">
+      <label for="size">Tahta boyutu (N):</label>
+      <select id="size"></select>
+      <button class="primary" id="start">Oyunu başlat</button>
+    </div>
+    <p>Vezirler aynı satırda, aynı sütunda ya da aynı çaprazda olursa birbirini tehdit eder.</p>
+  </section>
+
+  <section id="game">
+    <div class="stats"><span id="count"></span><span id="status"></span></div>
+    <div class="boardWrap"><div id="board"></div><svg id="lines"></svg></div>
+    <div id="msg"></div>
+    <div class="actions row">
+      <button id="undo">Geri al</button>
+      <button id="clear">Temizle</button>
+      <button id="change">Boyutu değiştir</button>
+    </div>
+    <p class="help">Bir kareye tıklayınca vezir konur, vezire tekrar tıklayınca kaldırılır.
+      Çakışan vezirler kırmızı çizgiyle birleştirilir, tehdit edilen kareler kırmızıya boyanır.</p>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const FILES = "abcdefghijklmnopqrstuvwxyz";
+for (let n = 4; n <= 12; n++) $("size").add(new Option(`${n} × ${n}`, n, n === 8, n === 8));
+
+let N = 8, queens = []; // [{r, c}] yerleştirme sırasına göre
+
+const name = (r, c) => FILES[c] + (N - r);
+
+function conflicts() {
+  const list = [];
+  for (let i = 0; i < queens.length; i++)
+    for (let j = i + 1; j < queens.length; j++) {
+      const a = queens[i], b = queens[j];
+      let why = null;
+      if (a.r === b.r) why = "aynı satırda";
+      else if (a.c === b.c) why = "aynı sütunda";
+      else if (Math.abs(a.r - b.r) === Math.abs(a.c - b.c)) why = "aynı çaprazda";
+      if (why) list.push({ a, b, why });
+    }
+  return list;
+}
+
+function attackedBy(q, r, c) {
+  return q.r === r || q.c === c || Math.abs(q.r - r) === Math.abs(q.c - c);
+}
+
+function render() {
+  const board = $("board");
+  board.style.gridTemplateColumns = board.style.gridTemplateRows = `repeat(${N}, 1fr)`;
+  board.innerHTML = "";
+  const bad = conflicts();
+  const badSet = new Set(bad.flatMap(x => [x.a, x.b]));
+  const fontSize = `min(${70 / N}vw, ${440 / N}px)`;
+
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const cell = document.createElement("div");
+    cell.className = "cell " + ((r + c) % 2 ? "d" : "l");
+    cell.title = name(r, c);
+    const q = queens.find(q => q.r === r && q.c === c);
+    if (q) {
+      const s = document.createElement("span");
+      s.className = "q" + (badSet.has(q) ? " bad" : "");
+      s.style.fontSize = fontSize;
+      s.textContent = "♛";
+      cell.appendChild(s);
+    } else if (queens.some(q => attackedBy(q, r, c))) {
+      cell.classList.add("attacked");
+    }
+    cell.onclick = () => toggle(r, c);
+    board.appendChild(cell);
+  }
+
+  // Çakışma çizgileri
+  const svg = $("lines");
+  svg.setAttribute("viewBox", `0 0 ${N} ${N}`);
+  svg.innerHTML = bad.map(({ a, b }) =>
+    `<line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}"
+      stroke="var(--bad)" stroke-width="${0.08}" stroke-linecap="round" opacity=".9"/>`).join("");
+
+  $("count").textContent = `Vezir: ${queens.length} / ${N}`;
+  $("undo").disabled = $("clear").disabled = queens.length === 0;
+
+  const msg = $("msg");
+  msg.className = "";
+  if (bad.length) {
+    msg.className = "bad";
+    $("status").textContent = "❌ Çakışma var";
+    msg.innerHTML = `<strong>Başarısız: ${bad.length} çakışma var.</strong><ul>` +
+      bad.map(x => `<li><b>${name(x.a.r, x.a.c)}</b> ile <b>${name(x.b.r, x.b.c)}</b> ${x.why}.</li>`).join("") +
+      `</ul>Kırmızı vezirlerden birini kaldırıp başka yere koy.`;
+  } else if (queens.length === N) {
+    msg.className = "win";
+    $("status").textContent = "🏆 Çözüldü";
+    msg.textContent = `Tebrikler! ${N} veziri hiçbiri birbirini tehdit etmeden yerleştirdin.`;
+  } else {
+    $("status").textContent = "";
+    const free = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++)
+      if (!queens.some(q => attackedBy(q, r, c))) free.push(1);
+    const left = N - queens.length;
+    msg.textContent = queens.length === 0
+      ? "İlk veziri koymak için bir kareye tıkla."
+      : free.length < left
+        ? `Dikkat: ${left} vezir daha lazım ama güvenli sadece ${free.length} kare kaldı. Bu dizilim çözüme gitmiyor, bazı vezirleri yerinden oynat.`
+        : `Şimdilik sorun yok. ${left} vezir daha yerleştir. Boş (kırmızı olmayan) kareler güvenli.`;
+    if (queens.length && free.length < left) msg.className = "bad";
+  }
+}
+
+function toggle(r, c) {
+  const i = queens.findIndex(q => q.r === r && q.c === c);
+  if (i >= 0) queens.splice(i, 1); else queens.push({ r, c });
+  render();
+}
+
+$("start").onclick = () => {
+  N = +$("size").value; queens = [];
+  $("setup").style.display = "none"; $("game").style.display = "block";
+  render();
+};
+$("undo").onclick = () => { queens.pop(); render(); };
+$("clear").onclick = () => { queens = []; render(); };
+$("change").onclick = () => { $("game").style.display = "none"; $("setup").style.display = "block"; };
+</script>
+</body>
+</html>
