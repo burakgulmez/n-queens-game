@@ -2,7 +2,7 @@
 
 A browser version of the N-Queens puzzle: place N queens on an N×N board so that no queen attacks another.
 
-**Play:** https://burakgulmez.github.io/n-queen-oyunu/
+**Play:** https://burakgulmez.github.io/n-queens-game/
 
 ## How to play
 
