@@ -16,6 +16,11 @@ A browser version of the N-Queens puzzle: place N queens on an N×N board so tha
 
 **Undo**, **Clear** and **Change size** buttons are also available.
 
+## Hints and solutions
+
+- **💡 Hint** adds one correct queen that fits the queens you have already placed. If no solution contains your current queens, it tells you so.
+- **Show solutions** displays every solution for the chosen board size; use ◀ ▶ to browse them (e.g. 92 solutions for 8×8, 14,200 for 12×12). Solutions are found with an iterative backtracking search (loops only, no recursion).
+
 ## Running locally
 
 It is a single file with no dependencies: open `index.html` in a browser.

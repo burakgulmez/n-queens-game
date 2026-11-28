@@ -14,6 +14,7 @@
       --light: #c9b18f; --dark: #8a6646; --accent: #6cc59a; --bad: #ff5a5a; --bad-soft: rgba(255,90,90,.2); }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--fg);
     font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
@@ -72,8 +73,19 @@
       <button id="clear">Clear</button>
       <button id="change">Change size</button>
     </div>
+    <div class="actions row">
+      <button id="hint">💡 Hint</button>
+      <button id="solve">Show solutions</button>
+      <span id="nav" class="row" hidden>
+        <button id="prev" aria-label="Previous solution">◀</button>
+        <span id="solIdx"></span>
+        <button id="next" aria-label="Next solution">▶</button>
+      </span>
+    </div>
     <p class="help">Click a square to place a queen; click a queen again to remove it.
-      Conflicting queens are joined by a red line, and attacked squares are tinted red.</p>
+      Conflicting queens are joined by a red line, and attacked squares are tinted red.
+      Stuck? <b>Hint</b> adds one correct queen that fits what you have placed so far;
+      <b>Show solutions</b> lets you browse every solution for this board size.</p>
   </section>
 </main>
 
@@ -151,7 +163,9 @@ function render() {
   } else if (queens.length === N) {
     msg.className = "win";
     $("status").textContent = "🏆 Solved";
-    msg.textContent = `Congratulations! You placed ${N} queens with no queen attacking another.`;
+    msg.textContent = $("nav").hidden
+      ? `Congratulations! You placed ${N} queens with no queen attacking another.`
+      : `This is one of the ${sols.length} solutions for a ${N}×${N} board. Use ◀ ▶ to browse, or click a queen to start playing from here.`;
   } else {
     $("status").textContent = "";
     const free = [];
@@ -167,19 +181,65 @@ function render() {
   }
 }
 
+// All solutions, found with loops only (iterative backtracking). sols[k][row] = column
+let sols = null, solK = 0;
+function allSolutions(n) {
+  const out = [], col = new Array(n).fill(-1);
+  const safe = (r, c) => { for (let s = 0; s < r; s++)
+    if (col[s] === c || Math.abs(col[s] - c) === r - s) return false; return true; };
+  let r = 0;
+  while (r >= 0) {
+    let c = col[r] + 1;
+    while (c < n && !safe(r, c)) c++;
+    if (c < n) { col[r] = c; if (r === n - 1) out.push(col.slice()); else r++; }
+    else { col[r] = -1; r--; }
+  }
+  return out;
+}
+const getSols = () => sols || (sols = allSolutions(N));
+
+function showSolution(k) {
+  const all = getSols();
+  solK = (k + all.length) % all.length;
+  queens = all[solK].map((c, r) => ({ r, c }));
+  $("nav").hidden = false;
+  $("solIdx").textContent = `Solution ${solK + 1} of ${all.length}`;
+  render();
+}
+
+function hint() {
+  $("nav").hidden = true;
+  const fits = getSols().find(sol => queens.every(q => sol[q.r] === q.c));
+  if (!fits) {
+    render();
+    $("msg").className = "bad";
+    $("msg").innerHTML = `<strong>No solution contains all of your current queens.</strong>
+      Some of them are in the wrong place. Remove a queen (or press Undo) and try the hint again.`;
+    return;
+  }
+  const r = fits.findIndex((c, r) => !queens.some(q => q.r === r));
+  if (r >= 0) queens.push({ r, c: fits[r] });
+  render();
+}
+
 function toggle(r, c) {
+  $("nav").hidden = true;
   const i = queens.findIndex(q => q.r === r && q.c === c);
   if (i >= 0) queens.splice(i, 1); else queens.push({ r, c });
   render();
 }
 
 $("start").onclick = () => {
-  N = +$("size").value; queens = [];
+  N = +$("size").value; queens = []; sols = null; $("nav").hidden = true;
   $("setup").style.display = "none"; $("game").style.display = "block";
   render();
 };
-$("undo").onclick = () => { queens.pop(); render(); };
-$("clear").onclick = () => { queens = []; render(); };
+$("undo").onclick = () => { queens.pop(); $("nav").hidden = true; render(); };
+$("clear").onclick = () => { queens = []; $("nav").hidden = true; render(); };
+$("hint").onclick = hint;
+$("solve").onclick = () => showSolution($("nav").hidden ? 0 : solK);
+$("prev").onclick = () => showSolution(solK - 1);
+$("next").onclick = () => showSolution(solK + 1);
 $("change").onclick = () => { $("game").style.display = "none"; $("setup").style.display = "block"; };
 </script>
 </body>
